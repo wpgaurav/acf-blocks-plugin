@@ -218,6 +218,25 @@ fallbacks, and URL Preview button contrast and sizing in an offline browser.
 `tests/queue-transaction-integration.php` covers queue visibility across commit
 and rollback using the same isolated database settings.
 
+## Privacy
+
+No telemetry: ACF Blocks doesn't send usage statistics, your content or your visitors' data to gauravtiwari.org.
+
+when you activate a license, ACF Blocks sends the license key, the product ID, your site address and the plugin version to the FluentCart store at gauravtiwari.org. It contacts the store again when you deactivate the license and when WordPress checks for updates. Nothing is sent before you enter a key. Update packages download over HTTPS from the store or its Cloudflare R2 storage.
+
+Blocks that make outside requests:
+
+- Video block: YouTube thumbnails load from i.ytimg.com with the page. The YouTube or Vimeo player loads only after the visitor clicks, from youtube.com or player.vimeo.com.
+- Email form block: submissions go to the HTTPS webhook you configure.
+- URL preview block and the image localizer fetch only URLs and images an editor adds to content.
+
+Data stored on your site:
+
+- Star ratings keep a daily hash of the voter's IP address on the server and a flag in the visitor's browser storage so a vote counts once.
+- The checklist block saves its state in the visitor's browser storage.
+
+The store's [privacy policy](https://gauravtiwari.org/privacy-policy/) covers license data.
+
 ## Support This Project
 
 This free and open source plugin adds 33 ACF Pro blocks to the WordPress block editor, from FAQ accordions and product boxes to pricing tables, logo clouds, and coupon codes. It registers each block's field group for you and I keep it maintained, with CI checks on PHP 7.4, 8.1, 8.3 and 8.5.
