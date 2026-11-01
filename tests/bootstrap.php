@@ -15,6 +15,7 @@ $GLOBALS['acf_blocks_test_script_data'] = array();
 
 function add_action( $hook = '', $callback = null ) { $GLOBALS['acf_blocks_test_actions'][ $hook ][] = $callback; }
 function add_filter() {}
+function is_admin() { return ! empty( $GLOBALS['acf_blocks_test_is_admin'] ); }
 function apply_filters( $hook, $value ) { return $value; }
 function trailingslashit( $value ) { return rtrim( (string) $value, '/\\' ) . '/'; }
 function wp_normalize_path( $path ) { return str_replace( '\\', '/', (string) $path ); }
@@ -46,7 +47,8 @@ function wp_enqueue_style( $handle, $src, $dependencies = array(), $version = fa
     $GLOBALS['acf_blocks_test_styles'][ $handle ] = compact( 'src', 'dependencies', 'version' );
 }
 function wp_enqueue_block_style( $block_name, $args ) {
-    $GLOBALS['acf_blocks_test_block_styles'][ $block_name ] = $args;
+    // Keyed by handle too: each block receives several shared sheets.
+    $GLOBALS['acf_blocks_test_block_styles'][ $block_name . '|' . $args['handle'] ] = $args;
 }
 
 require_once dirname( __DIR__ ) . '/includes/functions.php';

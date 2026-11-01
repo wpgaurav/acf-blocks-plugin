@@ -183,10 +183,15 @@ final class CompatibilityTest extends TestCase {
         acf_blocks_register_layout_styles();
 
         $manifest = require dirname( __DIR__ ) . '/includes/generated-block-manifest.php';
-        $this->assertCount( count( $manifest ), $GLOBALS['acf_blocks_test_block_styles'] );
-        foreach ( $GLOBALS['acf_blocks_test_block_styles'] as $block_name => $args ) {
-            $this->assertStringStartsWith( 'acf/', $block_name );
-            $this->assertSame( 'acf-blocks-layout', $args['handle'] );
+        $layout   = array_filter(
+            $GLOBALS['acf_blocks_test_block_styles'],
+            static function ( $args ) {
+                return 'acf-blocks-layout' === $args['handle'];
+            }
+        );
+        $this->assertCount( count( $manifest ), $layout );
+        foreach ( $layout as $key => $args ) {
+            $this->assertStringStartsWith( 'acf/', $key );
             // Minified build is served whenever it exists and SCRIPT_DEBUG is off.
             $this->assertStringEndsWith( '/assets/css/block-layout.min.css', $args['src'] );
             $this->assertSame( ACF_BLOCKS_VERSION, $args['ver'] );
@@ -219,6 +224,72 @@ final class CompatibilityTest extends TestCase {
         $this->assertStringContainsString( "'save_semantic_styles'", $source );
         $this->assertStringContainsString( 'semantic_styles_enabled', $source );
         $this->assertStringContainsString( 'Load semantic fallback block styles', $source );
+    }
+
+    public function test_dark_tokens_live_only_in_the_optional_sheet(): void {
+        $root = dirname( __DIR__ );
+
+        $this->assertStringNotContainsString( '@media (prefers-color-scheme', file_get_contents( $root . '/assets/css/tokens.css' ) );
+        $this->assertStringNotContainsString( '@media (prefers-color-scheme', file_get_contents( $root . '/assets/css/editor-blocks.css' ) );
+        $this->assertStringContainsString( '@media (prefers-color-scheme: dark)', file_get_contents( $root . '/assets/css/tokens-dark.css' ) );
+    }
+
+    public function test_dark_mode_setting_controls_the_frontend_sheet(): void {
+        $this->assertFalse( acf_blocks_dark_mode_enabled() );
+
+        $GLOBALS['acf_blocks_test_block_styles'] = array();
+        acf_blocks_register_layout_styles();
+        $this->assertNotContains( 'acf-blocks-tokens-dark', array_column( $GLOBALS['acf_blocks_test_block_styles'], 'handle' ) );
+
+        $GLOBALS['acf_blocks_test_options'][ ACF_BLOCKS_DARK_MODE_OPTION ] = '1';
+        $this->assertTrue( acf_blocks_dark_mode_enabled() );
+        $GLOBALS['acf_blocks_test_block_styles'] = array();
+        acf_blocks_register_layout_styles();
+        $sheets = array_column( $GLOBALS['acf_blocks_test_block_styles'], null, 'handle' );
+        $this->assertArrayHasKey( 'acf-blocks-tokens-dark', $sheets );
+        $sheet = $sheets['acf-blocks-tokens-dark'];
+        $this->assertSame( array( 'acf-blocks-tokens' ), $sheet['deps'] );
+        $this->assertStringEndsWith( '/assets/css/tokens-dark.min.css', $sheet['src'] );
+
+        $GLOBALS['acf_blocks_test_options'][ ACF_BLOCKS_DARK_MODE_OPTION ] = '0';
+        $this->assertFalse( acf_blocks_dark_mode_enabled() );
+        $GLOBALS['acf_blocks_test_block_styles'] = array();
+        acf_blocks_register_layout_styles();
+        $this->assertNotContains( 'acf-blocks-tokens-dark', array_column( $GLOBALS['acf_blocks_test_block_styles'], 'handle' ) );
+        unset( $GLOBALS['acf_blocks_test_options'][ ACF_BLOCKS_DARK_MODE_OPTION ] );
+    }
+
+    public function test_dark_mode_setting_controls_the_editor_sheet(): void {
+        $GLOBALS['acf_blocks_test_is_admin'] = true;
+
+        $GLOBALS['acf_blocks_test_styles'] = array();
+        acf_blocks_enqueue_dark_tokens_editor();
+        $this->assertArrayNotHasKey( 'acf-blocks-tokens-dark', $GLOBALS['acf_blocks_test_styles'] );
+
+        $GLOBALS['acf_blocks_test_options'][ ACF_BLOCKS_DARK_MODE_OPTION ] = 1;
+
+        // Block-style delivery would print before the bundle's light tokens.
+        $GLOBALS['acf_blocks_test_block_styles'] = array();
+        acf_blocks_register_layout_styles();
+        $this->assertNotContains( 'acf-blocks-tokens-dark', array_column( $GLOBALS['acf_blocks_test_block_styles'], 'handle' ) );
+
+        $GLOBALS['acf_blocks_test_styles'] = array();
+        acf_blocks_enqueue_dark_tokens_editor();
+        $this->assertSame( array( 'acf-blocks-editor-bundle' ), $GLOBALS['acf_blocks_test_styles']['acf-blocks-tokens-dark']['dependencies'] );
+
+        $GLOBALS['acf_blocks_test_options'][ ACF_BLOCKS_DARK_MODE_OPTION ] = 0;
+        $GLOBALS['acf_blocks_test_styles'] = array();
+        acf_blocks_enqueue_dark_tokens_editor();
+        $this->assertArrayNotHasKey( 'acf-blocks-tokens-dark', $GLOBALS['acf_blocks_test_styles'] );
+
+        unset( $GLOBALS['acf_blocks_test_options'][ ACF_BLOCKS_DARK_MODE_OPTION ], $GLOBALS['acf_blocks_test_is_admin'] );
+    }
+
+    public function test_license_page_exposes_dark_mode_setting(): void {
+        $source = file_get_contents( dirname( __DIR__ ) . '/includes/performance-manager.php' );
+
+        $this->assertStringContainsString( "'save_dark_mode'", $source );
+        $this->assertStringContainsString( 'name="dark_mode_enabled"', $source );
     }
 
     public function test_faq_schema_stays_removed(): void {

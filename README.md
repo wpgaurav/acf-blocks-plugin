@@ -13,6 +13,7 @@ A comprehensive WordPress plugin that provides a collection of reusable, customi
 - **Conditional Asset Loading**: CSS and JS only load when blocks are actually used on the page
 - **Performance Controls**: Disable unused blocks, inspect block usage, and generate a lean site-specific editor stylesheet
 - **Optional Semantic Defaults**: Add zero-specificity fallback styles inside a shared `.acf-block` wrapper for themes with incomplete content styling
+- **Optional Dark Mode**: Choose whether blocks use dark fallback colors when a visitor's device prefers dark
 - **Background Processing**: Image localization and large content migrations run in bounded resumable jobs
 - **Modular Architecture**: Each block is self-contained with its own template, styles, and configuration
 - **ACF Pro Compatible**: Requires ACF Pro 6.0+ for full functionality
@@ -108,6 +109,10 @@ CSS files are only enqueued when their respective blocks are used on a page, red
 ### Optional Semantic Fallback Styles
 
 Every rendered ACF block receives a shared `.acf-block` class and a zero-specificity `1.5rem` block-end gap for baseline rhythm; normal theme and block margins take precedence. Settings → ACF Blocks License → Theme Compatibility Styles can optionally load a small semantic stylesheet for headings, paragraphs, lists, links, quotes, media, tables, code, forms, and native disclosure elements. Its selectors use `:where()` for zero specificity, so regular theme styles take precedence.
+
+### Optional Dark Mode
+
+Settings → ACF Blocks License → Dark Mode controls `assets/css/tokens-dark.css`, which swaps the fallback color of any token the active theme does not define when the visitor's device prefers dark. It is off by default. Turn it on only if the site itself goes dark with the device, because these colors can make text unreadable on a light page. Colors the theme defines keep following the theme either way, including its own dark mode toggle. Code can force the choice with the `acf_blocks_dark_mode_enabled` filter.
 
 ## Creating Custom Blocks
 

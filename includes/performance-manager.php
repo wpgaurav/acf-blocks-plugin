@@ -36,6 +36,10 @@ function acf_blocks_performance_handle_actions() {
         $enabled = isset( $_POST['semantic_styles_enabled'] ) ? 1 : 0;
         update_option( ACF_BLOCKS_SEMANTIC_STYLES_OPTION, $enabled, false );
         $anchor = 'acf-blocks-semantic-styles';
+    } elseif ( 'save_dark_mode' === $action ) {
+        // Autoloaded because the front end reads it on every request.
+        update_option( ACF_BLOCKS_DARK_MODE_OPTION, isset( $_POST['dark_mode_enabled'] ) ? 1 : 0, true );
+        $anchor = 'acf-blocks-dark-mode';
     } elseif ( 'scan_usage' === $action ) {
         acf_blocks_usage_scan_start();
     } elseif ( 'process_images' === $action && function_exists( 'acf_blocks_process_image_queue' ) ) {
@@ -222,6 +226,7 @@ function acf_blocks_render_performance_manager() {
     $manifest   = ACF_BLOCKS_PLUGIN_DIR . 'includes/generated-block-manifest.php';
     $editor_css = ACF_BLOCKS_PLUGIN_DIR . 'assets/css/editor-blocks.css';
     $semantic_styles_enabled = acf_blocks_semantic_styles_enabled();
+    $dark_mode_enabled       = acf_blocks_dark_mode_enabled();
     ?>
     <div id="acf-blocks-performance" class="card" style="max-width:1000px;margin-top:20px;">
         <h2 style="margin-top:0;"><?php esc_html_e( 'Performance & Block Manager', 'acf-blocks' ); ?></h2>
@@ -264,6 +269,24 @@ function acf_blocks_render_performance_manager() {
         </div>
 
         <hr>
+        <div id="acf-blocks-dark-mode">
+            <h3><?php esc_html_e( 'Dark Mode', 'acf-blocks' ); ?></h3>
+            <form method="post">
+                <?php wp_nonce_field( 'acf_blocks_performance', 'acf_blocks_performance_nonce' ); ?>
+                <input type="hidden" name="acf_blocks_performance_action" value="save_dark_mode">
+                <label style="display:flex;gap:8px;align-items:flex-start;max-width:760px;">
+                    <input type="checkbox" name="dark_mode_enabled" value="1" <?php checked( $dark_mode_enabled, true ); ?>>
+                    <span>
+                        <strong><?php esc_html_e( 'Use dark block colors when the visitor\'s device prefers dark', 'acf-blocks' ); ?></strong><br>
+                        <span class="description"><?php esc_html_e( 'Applies to any block color the active theme does not define. Turn this on only if your site goes dark with the device, because these colors can make text unreadable on a light page.', 'acf-blocks' ); ?></span>
+                    </span>
+                </label>
+                <p class="description"><?php esc_html_e( 'Colors the theme does define keep following the theme either way, including its own dark mode toggle.', 'acf-blocks' ); ?></p>
+                <p><button class="button button-primary" type="submit"><?php esc_html_e( 'Save Dark Mode Setting', 'acf-blocks' ); ?></button></p>
+            </form>
+        </div>
+
+        <hr>
         <h3><?php esc_html_e( 'Diagnostics', 'acf-blocks' ); ?></h3>
         <table class="widefat striped" style="max-width:760px;">
             <tbody>
@@ -272,6 +295,7 @@ function acf_blocks_render_performance_manager() {
                 <tr><td><?php esc_html_e( 'Generated manifest', 'acf-blocks' ); ?></td><td><?php echo esc_html( is_file( $manifest ) ? size_format( filesize( $manifest ) ) : __( 'Missing', 'acf-blocks' ) ); ?></td></tr>
                 <tr><td><?php esc_html_e( 'Editor CSS bundle', 'acf-blocks' ); ?></td><td><?php echo esc_html( is_file( $editor_css ) ? size_format( filesize( $editor_css ) ) : __( 'Missing', 'acf-blocks' ) ); ?></td></tr>
                 <tr><td><?php esc_html_e( 'Semantic fallback styles', 'acf-blocks' ); ?></td><td><?php echo $semantic_styles_enabled ? esc_html__( 'Enabled', 'acf-blocks' ) : esc_html__( 'Disabled', 'acf-blocks' ); ?></td></tr>
+                <tr><td><?php esc_html_e( 'Dark mode', 'acf-blocks' ); ?></td><td><?php echo $dark_mode_enabled ? esc_html__( 'Enabled', 'acf-blocks' ) : esc_html__( 'Disabled', 'acf-blocks' ); ?></td></tr>
                 <tr><td><?php esc_html_e( 'Queued image-localization posts', 'acf-blocks' ); ?></td><td><?php echo esc_html( count( $image_queue ) ); ?></td></tr>
             </tbody>
         </table>

@@ -1,0 +1,34 @@
+/**
+ * ACF Blocks — optional dark fallbacks for the design tokens.
+ *
+ * Loads after tokens.css, and only while the Dark Mode setting is on. Only the
+ * literal after the comma changes, so theme variables still resolve first.
+ */
+@media (prefers-color-scheme: dark) {
+	:root {
+		--acfb-bg: var(--color-content-bg, var(--wp--preset--color--base, #1c1c1c));
+		--acfb-surface: var(--color-content-bg, var(--wp--preset--color--base, #2e2e2e));
+		--acfb-surface-2: color-mix(in srgb, var(--color-text, var(--wp--preset--color--contrast, #ebebeb)) 6%, var(--color-content-bg, var(--wp--preset--color--base, #1c1c1c)));
+		--acfb-surface-3: color-mix(in srgb, var(--color-text, var(--wp--preset--color--contrast, #ebebeb)) 10%, var(--color-content-bg, var(--wp--preset--color--base, #1c1c1c)));
+
+		--acfb-text: var(--color-text, var(--wp--preset--color--contrast, #ebebeb));
+		--acfb-text-sec: var(--color-text-sec, color-mix(in srgb, var(--acfb-text) 78%, var(--acfb-bg)));
+		--acfb-text-muted: color-mix(in srgb, var(--color-text, var(--wp--preset--color--contrast, #ebebeb)) 78%, var(--color-content-bg, var(--wp--preset--color--base, #1c1c1c)));
+		--acfb-headline: var(--color-headline, var(--color-text, var(--wp--preset--color--contrast, #ffffff)));
+
+		--acfb-border: var(--color-border, color-mix(in srgb, var(--acfb-text) 12%, var(--acfb-bg)));
+		--acfb-border-strong: color-mix(in srgb, var(--color-text, var(--wp--preset--color--contrast, #ebebeb)) 30%, transparent);
+
+		--acfb-primary: var(--color-primary, var(--wp--preset--color--contrast, #79aae7));
+		--acfb-link: var(--color-links, var(--color-primary, var(--wp--preset--color--contrast, #79aae7)));
+		--acfb-button: var(--color-button, #206bc4);
+
+		--acfb-success: var(--button-success, var(--color-success, #4ade80));
+		--acfb-warning: var(--color-warning, #fbbf24);
+		--acfb-danger: var(--button-danger, var(--color-error, #f87171));
+		--acfb-info: var(--color-info, #7dd3fc);
+		--acfb-star: var(--color-warning, #fbbf24);
+
+		--acfb-shadow-color: #000000;
+	}
+}

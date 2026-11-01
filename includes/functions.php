@@ -146,6 +146,21 @@ function acf_blocks_semantic_styles_enabled() {
     return (bool) apply_filters( 'acf_blocks_semantic_styles_enabled', $enabled );
 }
 
+const ACF_BLOCKS_DARK_MODE_OPTION = 'acf_blocks_dark_mode_enabled';
+
+/**
+ * Whether the dark fallback tokens should load for visitors whose system prefers dark.
+ *
+ * Off by default, because these colors can make text unreadable on a light theme.
+ * A theme that remaps its own color variables still drives block colors while this
+ * is off, because the tokens reference those variables directly.
+ *
+ * @return bool
+ */
+function acf_blocks_dark_mode_enabled() {
+    return (bool) apply_filters( 'acf_blocks_dark_mode_enabled', (bool) get_option( ACF_BLOCKS_DARK_MODE_OPTION, false ) );
+}
+
 /**
  * Add a predictable class to the first HTML element rendered by every ACF block.
  *
@@ -429,6 +444,11 @@ function acf_blocks_register_layout_styles() {
         'acf-blocks-layout' => 'assets/css/block-layout.css',
     );
 
+    // The editor loads this sheet after its bundle, which repeats the light tokens.
+    if ( ! is_admin() && acf_blocks_dark_mode_enabled() ) {
+        $sheets['acf-blocks-tokens-dark'] = 'assets/css/tokens-dark.css';
+    }
+
     $blocks = acf_blocks_get_block_metadata_cache();
 
     foreach ( $sheets as $handle => $relative ) {
@@ -441,6 +461,7 @@ function acf_blocks_register_layout_styles() {
             'handle' => $handle,
             'src'    => $asset['url'],
             'path'   => $asset['path'],
+            'deps'   => 'acf-blocks-tokens-dark' === $handle ? array( 'acf-blocks-tokens' ) : array(),
             'ver'    => ACF_BLOCKS_VERSION,
         );
 
@@ -850,6 +871,23 @@ function acf_blocks_enqueue_editor_styles() {
     );
 }
 add_action( 'enqueue_block_assets', 'acf_blocks_enqueue_editor_styles', 999999 );
+
+/**
+ * Load the optional dark tokens in the editor, after the bundle's light tokens.
+ */
+function acf_blocks_enqueue_dark_tokens_editor() {
+    if ( ! is_admin() || ! acf_blocks_dark_mode_enabled() ) {
+        return;
+    }
+
+    wp_enqueue_style(
+        'acf-blocks-tokens-dark',
+        acf_blocks_asset( 'assets/css/tokens-dark.css' )['url'],
+        array( 'acf-blocks-editor-bundle' ),
+        ACF_BLOCKS_VERSION
+    );
+}
+add_action( 'enqueue_block_assets', 'acf_blocks_enqueue_dark_tokens_editor', 999999 );
 
 /**
  * Validate a heading tag against an allowed list.
