@@ -17,6 +17,8 @@ function get_option( $name, $default = false ) { return $GLOBALS['options'][ $na
 function update_option( $name, $value, $autoload = null ) { $GLOBALS['options'][ $name ] = $value; return true; }
 function delete_option( $name ) { unset( $GLOBALS['options'][ $name ] ); return true; }
 function delete_transient() { return true; }
+function get_site_transient() { return false; }
+function set_site_transient() { return true; }
 function wp_parse_args( $args, $defaults ) { return array_merge( $defaults, $args ); }
 function wp_remote_post() { return $GLOBALS['http_result']; }
 function wp_remote_retrieve_body( $response ) { return json_encode( $response['body'] ); }

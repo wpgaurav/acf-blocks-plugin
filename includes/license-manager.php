@@ -20,6 +20,9 @@ class ACF_Blocks_License_Manager {
 	const LAST_CHECK_KEY = 'acf_blocks_license_last_check';
 	const UPDATE_TRANSIENT = 'acf_blocks_update_info';
 	const CHECK_RESULT     = 'acf_blocks_update_check_result';
+	// Public release facts (version, changelog, no package) for sites without a license.
+	const RELEASE_TRANSIENT = 'acf_blocks_release_info';
+	const PRODUCT_URL       = 'https://gauravtiwari.org/product/acf-blocks/';
 
 	/** @var string */
 	private $plugin_file;
@@ -41,6 +44,9 @@ class ACF_Blocks_License_Manager {
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'check_for_update' ) );
 		add_filter( 'plugins_api', array( $this, 'plugin_info' ), 10, 3 );
 		add_action( 'delete_site_transient_update_plugins', array( $this, 'clear_update_transient' ) );
+		add_filter( 'upgrader_pre_download', array( $this, 'refuse_download' ), 10, 4 );
+		add_filter( 'auto_update_plugin', array( $this, 'auto_update' ), 20, 2 );
+		add_action( 'in_plugin_update_message-' . $this->plugin_basename, array( $this, 'update_message' ) );
 
 		add_filter( 'plugin_action_links_' . $this->plugin_basename, array( $this, 'plugin_action_links' ) );
 
@@ -116,7 +122,7 @@ class ACF_Blocks_License_Manager {
 
 		update_option( self::OPTION_KEY, $license_data );
 		update_option( self::LAST_CHECK_KEY, time() );
-		delete_transient( self::UPDATE_TRANSIENT );
+		$this->clear_update_cache();
 
 		return $license_data;
 	}
@@ -146,7 +152,7 @@ class ACF_Blocks_License_Manager {
 		);
 		update_option( self::OPTION_KEY, $default );
 		delete_option( self::LAST_CHECK_KEY );
-		delete_transient( self::UPDATE_TRANSIENT );
+		$this->clear_update_cache();
 
 		return $default;
 	}
@@ -172,10 +178,20 @@ class ACF_Blocks_License_Manager {
 		if ( 'valid' !== ( $response['status'] ?? 'invalid' ) ) {
 			$license['status'] = $response['status'];
 			update_option( self::OPTION_KEY, $license );
+			$this->clear_update_cache();
 		}
 		update_option( self::LAST_CHECK_KEY, time() );
 	}
 
+	/**
+	 * Every site sees a newer release. With a valid license the entry carries
+	 * the package; without one it has no package, the way WordPress lists an
+	 * update it cannot install, and installing it stops with the license
+	 * message (refuse_download()).
+	 *
+	 * @param object $transient_data update_plugins transient.
+	 * @return object
+	 */
 	public function check_for_update( $transient_data ) {
 		if ( ! is_object( $transient_data ) ) {
 			$transient_data = new stdClass();
@@ -185,81 +201,186 @@ class ACF_Blocks_License_Manager {
 			return $transient_data;
 		}
 
-		$license = $this->get_license_data();
-		if ( empty( $license['license_key'] ) || 'valid' !== ( $license['status'] ?? '' ) ) {
+		$licensed    = $this->is_valid();
+		$update_info = $this->remote_release( $licensed );
+		if ( null === $update_info ) {
 			return $transient_data;
 		}
 
-		$update_info = get_transient( self::UPDATE_TRANSIENT );
-		if ( false === $update_info ) {
-			$params = array( 'item_id' => self::ITEM_ID, 'site_url' => home_url() );
-			if ( ! empty( $license['activation_hash'] ) ) {
-				$params['activation_hash'] = $license['activation_hash'];
-			} else {
-				$params['license_key'] = $license['license_key'];
-			}
-			$update_info = $this->api_request( 'get_license_version', $params );
-			if ( ! is_wp_error( $update_info ) ) {
-				set_transient( self::UPDATE_TRANSIENT, $update_info, 12 * HOUR_IN_SECONDS );
-			}
-		}
-
-		if ( is_wp_error( $update_info ) || empty( $update_info['new_version'] ) ) {
+		$version = sanitize_text_field( (string) ( $update_info['new_version'] ?? '' ) );
+		if ( ! preg_match( '/^\d+(?:\.\d+){1,3}(?:-(?:alpha|beta|rc)\.\d+)?$/D', $version ) || ! version_compare( $version, ACF_BLOCKS_VERSION, '>' ) ) {
 			return $transient_data;
 		}
 
-		if ( version_compare( $update_info['new_version'], ACF_BLOCKS_VERSION, '>' ) ) {
-			$transient_data->response[ $this->plugin_basename ] = (object) array(
-				'id'           => $this->plugin_basename,
-				'slug'         => 'acf-blocks',
-				'plugin'       => $this->plugin_basename,
-				'new_version'  => $update_info['new_version'],
-				'url'          => $update_info['url'] ?? 'https://gauravtiwari.org/plugins/acf-blocks/',
-				'package'      => $update_info['package'] ?? '',
-				'icons'        => $update_info['icons'] ?? array(),
-				'banners'      => $update_info['banners'] ?? array(),
-				'tested'       => $update_info['tested'] ?? '',
-				'requires_php' => $update_info['requires_php'] ?? '7.4',
-			);
+		$item = (object) array(
+			'id'           => $this->plugin_basename,
+			'slug'         => 'acf-blocks',
+			'plugin'       => $this->plugin_basename,
+			'new_version'  => $version,
+			'url'          => self::PRODUCT_URL,
+			'package'      => '',
+			'icons'        => is_array( $update_info['icons'] ?? null ) ? $update_info['icons'] : array(),
+			'banners'      => is_array( $update_info['banners'] ?? null ) ? $update_info['banners'] : array(),
+			'tested'       => sanitize_text_field( (string) ( $update_info['tested'] ?? '' ) ),
+			'requires_php' => sanitize_text_field( (string) ( $update_info['requires_php'] ?? '7.4' ) ),
+		);
+
+		$package = esc_url_raw( (string) ( $update_info['package'] ?? '' ) );
+		if ( $licensed && 'valid' === ( $update_info['license_status'] ?? '' ) && 'https' === wp_parse_url( $package, PHP_URL_SCHEME ) ) {
+			$item->package = $package;
+		} else {
+			$item->upgrade_notice = $this->locked_message();
 		}
+
+		$transient_data->response[ $this->plugin_basename ] = $item;
 
 		return $transient_data;
 	}
 
+	/**
+	 * The latest release. With a valid license it carries the package; without
+	 * one the request sends only the product and the installed version (no
+	 * key, no site address) and returns version and changelog with no package.
+	 * A failed request is cached for an hour.
+	 *
+	 * @param bool|null $licensed Whether to ask with the saved license.
+	 * @return array|null
+	 */
+	private function remote_release( $licensed = null ) {
+		$licensed  = null === $licensed ? $this->is_valid() : (bool) $licensed;
+		$cache_key = $licensed ? self::UPDATE_TRANSIENT : self::RELEASE_TRANSIENT;
+		$info      = get_transient( $cache_key );
+
+		if ( false === $info ) {
+			$params = array( 'item_id' => self::ITEM_ID );
+			if ( $licensed ) {
+				$license            = $this->get_license_data();
+				$params['site_url'] = home_url();
+				if ( ! empty( $license['activation_hash'] ) ) {
+					$params['activation_hash'] = $license['activation_hash'];
+				} else {
+					$params['license_key'] = $license['license_key'];
+				}
+			}
+			$info = $this->api_request( 'get_license_version', $params, $licensed );
+			if ( is_wp_error( $info ) || ! is_array( $info ) ) {
+				set_transient( $cache_key, array( 'failed' => true ), HOUR_IN_SECONDS );
+				return null;
+			}
+			set_transient( $cache_key, $info, ( $licensed ? 12 : 4 ) * HOUR_IN_SECONDS );
+		}
+
+		return is_array( $info ) && empty( $info['failed'] ) ? $info : null;
+	}
+
+	/** Why an update cannot be installed here, as plain text for update rows and upgrader errors. */
+	private function locked_message() {
+		if ( $this->is_valid() ) {
+			return __( 'Your ACF Blocks license could not be confirmed for this update. Check it under Settings > ACF Blocks License.', 'acf-blocks' );
+		}
+		return __( 'Activate your ACF Blocks license to update. Add your key under Settings > ACF Blocks License.', 'acf-blocks' );
+	}
+
+	/** Whether a newer release is listed but cannot be installed (no package). */
+	private function update_locked() {
+		$cache = get_site_transient( 'update_plugins' );
+		$entry = is_object( $cache ) && isset( $cache->response[ $this->plugin_basename ] ) ? (array) $cache->response[ $this->plugin_basename ] : array();
+		return ! empty( $entry['new_version'] ) && version_compare( (string) $entry['new_version'], ACF_BLOCKS_VERSION, '>' ) && empty( $entry['package'] );
+	}
+
+	/**
+	 * Stop a package-less update with the license message instead of
+	 * WordPress's "Update package not available" (bulk, single, Ajax, WP-CLI).
+	 *
+	 * @param mixed $reply      Short-circuit value.
+	 * @param mixed $package    Package URL.
+	 * @param mixed $upgrader   Upgrader instance.
+	 * @param mixed $hook_extra Upgrade context.
+	 * @return mixed
+	 */
+	public function refuse_download( $reply, $package, $upgrader = null, $hook_extra = array() ) {
+		if ( false !== $reply || ! empty( $package ) || ! is_array( $hook_extra ) || ( $hook_extra['plugin'] ?? '' ) !== $this->plugin_basename ) {
+			return $reply;
+		}
+		return new WP_Error( 'acf_blocks_license_required', $this->locked_message() );
+	}
+
+	/**
+	 * Never auto-update to a release that has no package.
+	 *
+	 * @param mixed $update Whether to update.
+	 * @param mixed $item   Update offer.
+	 * @return mixed
+	 */
+	public function auto_update( $update, $item ) {
+		$item = (object) $item;
+		return isset( $item->plugin ) && $item->plugin === $this->plugin_basename && empty( $item->package ) ? false : $update;
+	}
+
+	/** The Plugins screen row: after "Automatic update is unavailable", say what turns it on. */
+	public function update_message() {
+		if ( ! $this->update_locked() ) {
+			return;
+		}
+		printf(
+			' <strong>%s</strong> <a href="%s">%s</a>',
+			esc_html__( 'Activate your ACF Blocks license to update.', 'acf-blocks' ),
+			esc_url( admin_url( 'options-general.php?page=acf-blocks-license' ) ),
+			esc_html__( 'Add your license key', 'acf-blocks' )
+		);
+	}
+
 	public function plugin_info( $result, $action, $args ) {
-		if ( 'plugin_information' !== $action || 'acf-blocks' !== ( $args->slug ?? '' ) ) {
+		if ( 'plugin_information' !== $action || ! is_object( $args ) || 'acf-blocks' !== ( $args->slug ?? '' ) ) {
 			return $result;
 		}
 
-		$update_info = get_transient( self::UPDATE_TRANSIENT );
-		if ( empty( $update_info ) || is_wp_error( $update_info ) ) {
+		$licensed    = $this->is_valid();
+		$update_info = $this->remote_release( $licensed );
+		if ( null === $update_info ) {
 			return $result;
 		}
+
+		$sections = array_map( 'wp_kses_post', array_map( 'strval', (array) ( $update_info['sections'] ?? array() ) ) );
+		if ( empty( $sections['changelog'] ) ) {
+			$sections['changelog'] = '<p><a href="' . esc_url( self::PRODUCT_URL ) . '">' . esc_html__( 'See the changelog on gauravtiwari.org.', 'acf-blocks' ) . '</a></p>';
+		}
+		$package = esc_url_raw( (string) ( $update_info['package'] ?? '' ) );
 
 		return (object) array(
-			'name'          => $update_info['name'] ?? 'ACF Blocks',
+			'name'          => 'ACF Blocks',
 			'slug'          => 'acf-blocks',
-			'version'       => $update_info['new_version'] ?? '',
+			'version'       => sanitize_text_field( (string) ( $update_info['new_version'] ?? '' ) ),
 			'author'        => '<a href="https://gauravtiwari.org">Gaurav Tiwari</a>',
-			'homepage'      => $update_info['homepage'] ?? 'https://gauravtiwari.org/plugins/acf-blocks/',
-			'download_link' => $update_info['package'] ?? '',
-			'trunk'         => $update_info['trunk'] ?? '',
-			'last_updated'  => $update_info['last_updated'] ?? '',
-			'sections'      => $update_info['sections'] ?? array(),
-			'banners'       => $update_info['banners'] ?? array(),
-			'icons'         => $update_info['icons'] ?? array(),
-			'requires'      => $update_info['requires'] ?? '6.0',
-			'requires_php'  => $update_info['requires_php'] ?? '7.4',
-			'tested'        => $update_info['tested'] ?? '',
+			'homepage'      => self::PRODUCT_URL,
+			'download_link' => $licensed && 'valid' === ( $update_info['license_status'] ?? '' ) ? $package : '',
+			'last_updated'  => sanitize_text_field( (string) ( $update_info['last_updated'] ?? '' ) ),
+			'sections'      => $sections,
+			'banners'       => is_array( $update_info['banners'] ?? null ) ? $update_info['banners'] : array(),
+			'icons'         => is_array( $update_info['icons'] ?? null ) ? $update_info['icons'] : array(),
+			'requires'      => sanitize_text_field( (string) ( $update_info['requires'] ?? '6.0' ) ),
+			'requires_php'  => sanitize_text_field( (string) ( $update_info['requires_php'] ?? '7.4' ) ),
+			'tested'        => sanitize_text_field( (string) ( $update_info['tested'] ?? '' ) ),
 		);
 	}
 
 	public function clear_update_transient() {
 		delete_transient( self::UPDATE_TRANSIENT );
+		delete_transient( self::RELEASE_TRANSIENT );
+	}
+
+	/** Forget both release lookups and our update entry, so the next check matches the license. */
+	private function clear_update_cache() {
+		$this->clear_update_transient();
+		$cache = get_site_transient( 'update_plugins' );
+		if ( is_object( $cache ) ) {
+			unset( $cache->response[ $this->plugin_basename ], $cache->no_update[ $this->plugin_basename ] );
+			set_site_transient( 'update_plugins', $cache );
+		}
 	}
 
 	private function force_update_check() {
-		delete_transient( self::UPDATE_TRANSIENT );
+		$this->clear_update_transient();
 		delete_site_transient( 'update_plugins' );
 		wp_update_plugins();
 	}
@@ -284,7 +405,7 @@ class ACF_Blocks_License_Manager {
 			return;
 		}
 
-		delete_transient( self::UPDATE_TRANSIENT );
+		$this->clear_update_transient();
 		delete_site_transient( 'update_plugins' );
 
 		wp_update_plugins();
@@ -293,6 +414,7 @@ class ACF_Blocks_License_Manager {
 		$result      = array(
 			'checked_at' => time(),
 			'available'  => false,
+			'locked'     => false,
 			'version'    => '',
 		);
 
@@ -300,6 +422,7 @@ class ACF_Blocks_License_Manager {
 			$plugin_update       = $update_data->response[ $this->plugin_basename ];
 			$result['available'] = true;
 			$result['version']   = $plugin_update->new_version ?? '';
+			$result['locked']    = empty( $plugin_update->package );
 		}
 
 		set_transient( self::CHECK_RESULT, $result, 2 * MINUTE_IN_SECONDS );
@@ -356,23 +479,26 @@ class ACF_Blocks_License_Manager {
 			<div class="card" style="max-width: 600px; margin-top: 20px;">
 				<h2 style="margin-top: 0;"><?php esc_html_e( 'Updates', 'acf-blocks' ); ?></h2>
 
-				<?php if ( 'valid' === $status ) : ?>
-					<p><?php esc_html_e( 'Check for plugin updates from the license server.', 'acf-blocks' ); ?></p>
-					<p><a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'options-general.php?page=acf-blocks-license&acf_blocks_check_update=1' ), 'acf_blocks_check_update' ) ); ?>"><?php esc_html_e( 'Check for Updates', 'acf-blocks' ); ?></a></p>
+				<p><?php esc_html_e( 'Check for plugin updates from the license server.', 'acf-blocks' ); ?></p>
+				<p><a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'options-general.php?page=acf-blocks-license&acf_blocks_check_update=1' ), 'acf_blocks_check_update' ) ); ?>"><?php esc_html_e( 'Check for Updates', 'acf-blocks' ); ?></a></p>
 
-					<?php if ( ! empty( $update_result ) && is_array( $update_result ) ) : ?>
-						<?php if ( ! empty( $update_result['available'] ) ) : ?>
-							<div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 10px 12px; border-radius: 6px; margin-top: 8px;">
-								<?php printf( esc_html__( 'Update found. Latest version: %s', 'acf-blocks' ), esc_html( $update_result['version'] ?: __( 'Unknown', 'acf-blocks' ) ) ); ?>
-							</div>
-						<?php else : ?>
-							<div style="background: #f8fafc; border: 1px solid #e2e8f0; color: #627d98; padding: 10px 12px; border-radius: 6px; margin-top: 8px;">
-								<?php esc_html_e( 'No updates found. You are on the latest version.', 'acf-blocks' ); ?>
-							</div>
-						<?php endif; ?>
+				<?php if ( ! empty( $update_result ) && is_array( $update_result ) ) : ?>
+					<?php if ( ! empty( $update_result['available'] ) && ! empty( $update_result['locked'] ) ) : ?>
+						<div style="background: #fff3cd; border: 1px solid #ffc107; color: #856404; padding: 10px 12px; border-radius: 6px; margin-top: 8px;">
+							<?php
+							/* translators: %s: version number */
+							printf( esc_html__( 'Version %s is available. Activate your license to update.', 'acf-blocks' ), esc_html( $update_result['version'] ?: __( 'Unknown', 'acf-blocks' ) ) );
+							?>
+						</div>
+					<?php elseif ( ! empty( $update_result['available'] ) ) : ?>
+						<div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 10px 12px; border-radius: 6px; margin-top: 8px;">
+							<?php printf( esc_html__( 'Update found. Latest version: %s', 'acf-blocks' ), esc_html( $update_result['version'] ?: __( 'Unknown', 'acf-blocks' ) ) ); ?>
+						</div>
+					<?php else : ?>
+						<div style="background: #f8fafc; border: 1px solid #e2e8f0; color: #627d98; padding: 10px 12px; border-radius: 6px; margin-top: 8px;">
+							<?php esc_html_e( 'No updates found. You are on the latest version.', 'acf-blocks' ); ?>
+						</div>
 					<?php endif; ?>
-				<?php else : ?>
-					<p><?php esc_html_e( 'Activate your license key below to enable update checks.', 'acf-blocks' ); ?></p>
 				<?php endif; ?>
 			</div>
 
@@ -451,11 +577,23 @@ class ACF_Blocks_License_Manager {
 		return 'valid' === ( $license['status'] ?? '' );
 	}
 
-	private function api_request( $action, $params = array() ) {
+	/**
+	 * @param string $action   Store action.
+	 * @param array  $params   Request body.
+	 * @param bool   $identify False for the public release lookup: WordPress's
+	 *                         default user-agent carries the site address, so it
+	 *                         is replaced.
+	 * @return array|WP_Error
+	 */
+	private function api_request( $action, $params = array(), $identify = true ) {
 		$url = add_query_arg( 'fluent-cart', $action, self::LICENSE_SERVER );
 		$params['current_version'] = defined( 'ACF_BLOCKS_VERSION' ) ? ACF_BLOCKS_VERSION : '1.0.0';
 
-		$response = wp_remote_post( $url, array( 'timeout' => 15, 'sslverify' => true, 'body' => $params ) );
+		$request = array( 'timeout' => 15, 'sslverify' => true, 'body' => $params );
+		if ( ! $identify ) {
+			$request['user-agent'] = 'WordPress/' . get_bloginfo( 'version' );
+		}
+		$response = wp_remote_post( $url, $request );
 		if ( is_wp_error( $response ) ) {
 			return new WP_Error( 'api_error', __( 'Could not connect to the license server.', 'acf-blocks' ) );
 		}

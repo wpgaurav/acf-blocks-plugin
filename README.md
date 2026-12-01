@@ -227,7 +227,7 @@ and rollback using the same isolated database settings.
 
 No telemetry: ACF Blocks doesn't send usage statistics, your content or your visitors' data to gauravtiwari.org.
 
-when you activate a license, ACF Blocks sends the license key, the product ID, your site address and the plugin version to the FluentCart store at gauravtiwari.org. It contacts the store again when you deactivate the license and when WordPress checks for updates. Nothing is sent before you enter a key. Update packages download over HTTPS from the store or its Cloudflare R2 storage.
+when you activate a license, ACF Blocks sends the license key, the product ID, your site address and the plugin version to the FluentCart store at gauravtiwari.org. It contacts the store again when you deactivate the license and when WordPress checks for updates. Without a license, the update check sends only the product ID and the installed version, with no key and no site address, to learn whether a new version exists. Update packages download over HTTPS from the store or its Cloudflare R2 storage.
 
 Blocks that make outside requests:
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.14.1] - 2026-12-01
+
+### Added
+- **Updates show without a license.** Sites without an active license now see new versions under Dashboard → Updates and on the Plugins screen, with the changelog under View details. Installing one (from either screen, in bulk or with WP-CLI) stops with "Activate your ACF Blocks license to update" and a link to the license screen, instead of WordPress's "Update package not available". The lookup sends only the product and the installed version, not your site address. With an active license, updates install as before.
+- Settings → ACF Blocks License shows Check for Updates without a license too, with the available version and "Activate your license to update".
+
 ## [2.14.0] - 2026-11-01
 
 ### Changed
