@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.14.2] - 2026-12-08
+
+### Changed
+- **Blocks keep their colors and fonts on the Stackless theme.** Block text, backgrounds, borders, links, buttons, notices and code now follow Stackless's own palette, fonts and line height, and switch with its dark mode, on sites that don't use Marketers Delight. Marketers Delight sites look exactly as before: its colors still come first. On other themes, blocks still use the theme's WordPress colors, then the built-in defaults.
+
 ## [2.14.1] - 2026-12-01
 
 ### Added
