@@ -6,28 +6,28 @@
  */
 @media (prefers-color-scheme: dark) {
 	:root {
-		--acfb-bg: var(--color-content-bg, var(--wp--preset--color--base, #1c1c1c));
-		--acfb-surface: var(--color-content-bg, var(--wp--preset--color--base, #2e2e2e));
-		--acfb-surface-2: color-mix(in srgb, var(--color-text, var(--wp--preset--color--contrast, #ebebeb)) 6%, var(--color-content-bg, var(--wp--preset--color--base, #1c1c1c)));
-		--acfb-surface-3: color-mix(in srgb, var(--color-text, var(--wp--preset--color--contrast, #ebebeb)) 10%, var(--color-content-bg, var(--wp--preset--color--base, #1c1c1c)));
+		--acfb-bg: var(--color-content-bg, var(--st-bg, var(--wp--preset--color--base, #1c1c1c)));
+		--acfb-surface: var(--color-content-bg, var(--st-bg, var(--wp--preset--color--base, #2e2e2e)));
+		--acfb-surface-2: color-mix(in srgb, var(--color-text, var(--st-text, var(--wp--preset--color--contrast, #ebebeb))) 6%, var(--color-content-bg, var(--st-bg, var(--wp--preset--color--base, #1c1c1c))));
+		--acfb-surface-3: color-mix(in srgb, var(--color-text, var(--st-text, var(--wp--preset--color--contrast, #ebebeb))) 10%, var(--color-content-bg, var(--st-bg, var(--wp--preset--color--base, #1c1c1c))));
 
-		--acfb-text: var(--color-text, var(--wp--preset--color--contrast, #ebebeb));
-		--acfb-text-sec: var(--color-text-sec, color-mix(in srgb, var(--acfb-text) 78%, var(--acfb-bg)));
-		--acfb-text-muted: color-mix(in srgb, var(--color-text, var(--wp--preset--color--contrast, #ebebeb)) 78%, var(--color-content-bg, var(--wp--preset--color--base, #1c1c1c)));
-		--acfb-headline: var(--color-headline, var(--color-text, var(--wp--preset--color--contrast, #ffffff)));
+		--acfb-text: var(--color-text, var(--st-text, var(--wp--preset--color--contrast, #ebebeb)));
+		--acfb-text-sec: var(--color-text-sec, var(--st-muted, color-mix(in srgb, var(--acfb-text) 78%, var(--acfb-bg))));
+		--acfb-text-muted: color-mix(in srgb, var(--color-text, var(--st-text, var(--wp--preset--color--contrast, #ebebeb))) 78%, var(--color-content-bg, var(--st-bg, var(--wp--preset--color--base, #1c1c1c))));
+		--acfb-headline: var(--color-headline, var(--st-heading, var(--color-text, var(--wp--preset--color--contrast, #ffffff))));
 
-		--acfb-border: var(--color-border, color-mix(in srgb, var(--acfb-text) 12%, var(--acfb-bg)));
-		--acfb-border-strong: color-mix(in srgb, var(--color-text, var(--wp--preset--color--contrast, #ebebeb)) 30%, transparent);
+		--acfb-border: var(--color-border, var(--st-border, color-mix(in srgb, var(--acfb-text) 12%, var(--acfb-bg))));
+		--acfb-border-strong: color-mix(in srgb, var(--color-text, var(--st-text, var(--wp--preset--color--contrast, #ebebeb))) 30%, transparent);
 
-		--acfb-primary: var(--color-primary, var(--wp--preset--color--contrast, #79aae7));
-		--acfb-link: var(--color-links, var(--color-primary, var(--wp--preset--color--contrast, #79aae7)));
-		--acfb-button: var(--color-button, #206bc4);
+		--acfb-primary: var(--color-primary, var(--st-primary, var(--wp--preset--color--contrast, #79aae7)));
+		--acfb-link: var(--color-links, var(--st-link, var(--color-primary, var(--wp--preset--color--contrast, #79aae7))));
+		--acfb-button: var(--color-button, var(--st-primary, #206bc4));
 
-		--acfb-success: var(--button-success, var(--color-success, #4ade80));
-		--acfb-warning: var(--color-warning, #fbbf24);
-		--acfb-danger: var(--button-danger, var(--color-error, #f87171));
-		--acfb-info: var(--color-info, #7dd3fc);
-		--acfb-star: var(--color-warning, #fbbf24);
+		--acfb-success: var(--button-success, var(--color-success, var(--st-success-text, #4ade80)));
+		--acfb-warning: var(--color-warning, var(--st-warning-text, #fbbf24));
+		--acfb-danger: var(--button-danger, var(--color-error, var(--st-danger, #f87171)));
+		--acfb-info: var(--color-info, var(--st-info, #7dd3fc));
+		--acfb-star: var(--color-warning, var(--st-warning-text, #fbbf24));
 
 		--acfb-shadow-color: #000000;
 	}
