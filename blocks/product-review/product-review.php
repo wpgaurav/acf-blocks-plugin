@@ -213,14 +213,15 @@ if ( $image_direct_url ) {
         $json_data['description'] = wp_strip_all_tags($summary);
     }
 
-    if ($product_brand) {
+    // brand and sku exist on Product only; SoftwareApplication does not take them.
+    if ($product_brand && $schema_type === 'Product') {
         $json_data['brand'] = [
             '@type' => 'Brand',
             'name' => $product_brand
         ];
     }
 
-    if ($product_sku) {
+    if ($product_sku && $schema_type === 'Product') {
         $json_data['sku'] = $product_sku;
     }
 
@@ -244,8 +245,19 @@ if ( $image_direct_url ) {
         'datePublished' => get_the_date('c'),
     ];
 
+    // The ACF date picker returns Ymd (20260131); Schema.org needs an ISO 8601 date.
     if ($review_date_modified) {
-        $json_data['review']['dateModified'] = $review_date_modified;
+        $review_date_iso = '';
+        if (preg_match('/^\d{8}$/', (string) $review_date_modified)) {
+            $review_date_obj = DateTime::createFromFormat('Ymd', (string) $review_date_modified);
+            $review_date_iso = $review_date_obj ? $review_date_obj->format('Y-m-d') : '';
+        } else {
+            $review_date_ts = strtotime((string) $review_date_modified);
+            $review_date_iso = $review_date_ts ? gmdate('Y-m-d', $review_date_ts) : '';
+        }
+        if ($review_date_iso) {
+            $json_data['review']['dateModified'] = $review_date_iso;
+        }
     }
 
     if ($summary) {
@@ -303,7 +315,9 @@ if ( $image_direct_url ) {
         'availability' => 'https://schema.org/' . $product_availability,
         'priceCurrency' => $offer_currency,
         'price' => $offer_price !== '' ? $offer_price : '0',
-        'priceValidUntil' => $price_valid_until ?: date('Y') . '-12-31',
+        'priceValidUntil' => (preg_match('/^\d{8}$/', (string) $price_valid_until)
+            ? substr($price_valid_until, 0, 4) . '-' . substr($price_valid_until, 4, 2) . '-' . substr($price_valid_until, 6, 2)
+            : ($price_valid_until ?: date('Y') . '-12-31')),
     ];
 
     if ($offer_url) {
