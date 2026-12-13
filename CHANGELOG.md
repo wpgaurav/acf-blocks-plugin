@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.14.3] - 2026-12-13
+
+### Fixed
+- **Checklist progress bar shows on phones.** Below 600px the Checklist block stacks its progress bar above the "2/5 completed" count, and the bar collapsed to no height there, so only the count showed. The bar now keeps its height (8px, or 4px in the Minimal style).
+
 ## [2.14.2] - 2026-12-08
 
 ### Changed
