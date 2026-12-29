@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.14.4] - 2026-12-29
+
+### Fixed
+- **Product Review structured data uses valid dates.** The review's modified date and the offer's "price valid until" date are now written as 2026-12-29 instead of 20261229, the format Schema.org needs.
+- Product Review no longer adds a brand or SKU to software reviews. Schema.org has those fields for products only.
+
 ## [2.14.3] - 2026-12-13
 
 ### Fixed
